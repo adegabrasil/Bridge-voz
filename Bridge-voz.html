@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Busca por Voz — Ponte</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: #0F0F11; color: #E0E0E0;
+    min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    padding: 1.5rem;
+  }
+  .card { text-align: center; max-width: 320px; }
+  .titulo { font-size: 14px; font-weight: 700; color: #6B6B75; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 1rem; }
+  .mic-btn {
+    width: 90px; height: 90px; border-radius: 50%; border: none; cursor: pointer;
+    background: linear-gradient(135deg, #29B6F6, #0288D1); color: #fff; font-size: 36px;
+    display: flex; align-items: center; justify-content: center; margin: 0 auto 1.25rem;
+    box-shadow: 0 4px 18px rgba(41,182,246,.4); transition: transform .15s;
+  }
+  .mic-btn:active { transform: scale(0.94); }
+  .mic-btn.listening {
+    background: linear-gradient(135deg, #EF5350, #C62828);
+    animation: pulse 1.2s ease-out infinite;
+  }
+  @keyframes pulse {
+    0%   { box-shadow: 0 0 0 0 rgba(239,83,80,.55); }
+    70%  { box-shadow: 0 0 0 22px rgba(239,83,80,0); }
+    100% { box-shadow: 0 0 0 0 rgba(239,83,80,0); }
+  }
+  .status { font-size: 14px; color: #B0B0BA; min-height: 20px; }
+  .transcript { font-size: 13px; color: #55555F; margin-top: .5rem; font-style: italic; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="titulo">Busca por Voz</div>
+    <button class="mic-btn" id="btnMic">🎤</button>
+    <div class="status" id="status">Toque no microfone e fale o código</div>
+    <div class="transcript" id="transcript"></div>
+  </div>
+
+<script>
+var btn = document.getElementById('btnMic');
+var status = document.getElementById('status');
+var transcriptEl = document.getElementById('transcript');
+var reconhecimento = null;
+
+var SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+if (!SpeechRecognition) {
+  status.textContent = 'Reconhecimento de voz não é suportado neste navegador.';
+  btn.disabled = true;
+} else {
+  btn.addEventListener('click', function() {
+    if (reconhecimento) { reconhecimento.stop(); return; }
+    iniciar();
+  });
+}
+
+function iniciar() {
+  reconhecimento = new SpeechRecognition();
+  reconhecimento.lang = 'pt-BR';
+  reconhecimento.continuous = false;
+  reconhecimento.interimResults = false;
+  reconhecimento.maxAlternatives = 3;
+
+  btn.classList.add('listening');
+  status.textContent = 'Ouvindo…';
+  transcriptEl.textContent = '';
+
+  reconhecimento.onresult = function(event) {
+    var transcript = event.results[0][0].transcript || '';
+    transcriptEl.textContent = '“' + transcript + '”';
+    status.textContent = 'Enviando…';
+
+    if (window.opener) {
+      window.opener.postMessage({ type: 'CODIGO_VOZ_CAPTURADO', transcript: transcript }, '*');
+    }
+    status.textContent = 'Pronto! Pode fechar esta janela.';
+    setTimeout(function() { window.close(); }, 900);
+  };
+
+  reconhecimento.onerror = function(event) {
+    btn.classList.remove('listening');
+    if (event.error === 'not-allowed') {
+      status.textContent = 'Permissão de microfone negada. Verifique as configurações do navegador.';
+    } else {
+      status.textContent = 'Erro: ' + event.error + '. Toque no microfone para tentar de novo.';
+    }
+  };
+
+  reconhecimento.onend = function() {
+    btn.classList.remove('listening');
+  };
+
+  reconhecimento.start();
+}
+</script>
+</body>
+</html>
